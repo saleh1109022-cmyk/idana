@@ -140,13 +140,27 @@ function render(){
   if(subs[prev])ed.value=prev;
   const list=tasks.filter(t=>owner||t.uid===me);
   $('tasks').replaceChildren(...list.map(t=>{
-    const r=el('div',null,'row'),info=el('div'),s=subs[t.uid]?.s?.[t.id],a=awards[t.id];
-    info.append(el('b',t.title),el('small',(subs[t.uid]?.name||'عضو')+' · يوم '+t.due+' · '+t.val+' نقطة'));
+    const r=el('div',null,'row'),info=el('div'),s=subs[t.uid]?.s?.[t.id],a=awards[t.id],m=subs[t.uid]?.m?.[t.id];
+    const title=m?.title&&m.from===t.title?m.title:t.title;
+    info.append(el('b',title),el('small',(subs[t.uid]?.name||'عضو')+' · يوم '+t.due+' · '+t.val+' نقطة'));
     r.append(info);
     if(s){
       const late=day(s.at)>t.due;
       info.append(el('small','تسلّم '+day(s.at)+(late?' (متأخر)':' (بالموعد)')));
       if(/^https:\/\//.test(s.link)){const l=el('a','شوف المقطع');l.href=s.link;l.target='_blank';l.rel='noopener';r.append(l)}
+    }
+    if(/^https:\/\//.test(m?.drive||'')){const l=el('a','📁 رابط درايف');l.href=m.drive;l.target='_blank';l.rel='noopener';r.append(l)}
+    if(t.uid===me){
+      const field=(key,value,hint)=>{const i=el('input');i.placeholder=hint;i.setAttribute('aria-label',hint);i.value=drafts[key+t.id]??value;i.oninput=()=>drafts[key+t.id]=i.value;return i};
+      const name=field('n',title,'اسم المقطع'),drive=field('d',m?.drive||'','رابط درايف https://');
+      name.maxLength=80;
+      r.append(name,drive,btn('احفظ الاسم والرابط',()=>{
+        const n=name.value.trim(),d=drive.value.trim();
+        if(!n)return $('msg').textContent='اكتب اسم المقطع.';
+        if(d&&!/^https:\/\//.test(d))return $('msg').textContent='الرابط لازم يبدأ بـ https://';
+        delete drafts['n'+t.id];delete drafts['d'+t.id];
+        save(db.doc('links/'+me).set({...links[me],m:{...links[me]?.m,[t.id]:{title:n,from:t.title,drive:d}}}));
+      }));
     }
     if(a)r.append(el('span','+'+a.pts,'pts'));
     else if(owner&&s){
